@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>PDF → Audio Reader | CYTECH</title>
+
+  <!-- Bootstrap -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"/>
+  <!-- Icons -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet"/>
+
+  <!-- jsPDF for “Save as PDF” -->
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+
+  <style>
+    :root {
+      --brand: #ef4444;
+      --ink: #0f172a;
+      --muted: #64748b;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --radius: 16px;
+      --shadow: 0 10px 30px rgba(2, 6, 23, .06);
+      --ring: 0 0 0 3px rgba(239, 68, 68, .25);
+    }
+    html[data-theme="dark"] {
+      --ink: #e5e7eb;
+      --muted: #9aa4b2;
+      --bg: #0b1220;
+      --card: #0f172a;
+      --shadow: 0 10px 30px rgba(0,0,0,.45);
+    }
+    body {
+      background: radial-gradient(1000px 600px at 20% -10%, #ffffff 0%, #f1f5f9 60%, #eef2f7 100%);
+      background-color: var(--bg);
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial, "Noto Sans", "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol";
+      color: var(--ink);
+    }
+    html[data-theme="dark"] body {
+      background: radial-gradient(900px 540px at 10% -10%, #0f172a 0%, #0b1220 60%, #0b1220 100%);
+    }
+
+    .shell { max-width: 1180px; margin: 0 auto; padding: 0 16px; }
+
+    /* NAV */
+    .nav-glass {
+      backdrop-filter: saturate(180%) blur(10px);
+      background: color-mix(in oklab, var(--card) 85%, transparent);
+      box-shadow: var(--shadow);
+      border-radius: 999px;
+      padding: 10px 16px;
+    }
+    .brand-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--brand); display: inline-block; margin-right: 6px; }
+
+    /* HERO */
+    .hero {
+      margin-top: 28px;
+      padding: 36px 28px;
+      border-radius: var(--radius);
+      background: var(--card);
+      box-shadow: var(--shadow);
+      position: relative;
+      overflow: clip;
+    }
+    .hero h1 { font-weight: 800; letter-spacing: -0.02em; }
+    .hero-illustration {
+      border-radius: 18px;
+      width: 100%;
+      height: 100%;
+      min-height: 280px;
+      background:
+        linear-gradient(0deg, rgba(0,0,0,.25), rgba(0,0,0,.25)),
+        url('https://images.unsplash.com/photo-1524995997946-a1c2e315a42f?q=80&w=1600&auto=format&fit=crop') center/cover no-repeat;
+      box-shadow: var(--shadow);
+    }
+    html[data-theme="dark"] .hero-illustration {
+      background:
+        linear-gradient(0deg, rgba(0,0,0,.35), rgba(0,0,0,.35)),
+        url('https://images.unsplash.com/photo-1524995997946-a1c2e315a42f?q=80&w=1600&auto=format&fit=crop') center/cover no-repeat;
+    }
+    .badge-soft {
+      background: rgba(239, 68, 68, .1);
+      color: #991b1b;
+      border: 1px solid rgba(239, 68, 68, .25);
+      font-weight: 600;
+    }
+    html[data-theme="dark"] .badge-soft {
+      background: rgba(239,68,68,.15);
+      color: #fecaca;
+      border-color: rgba(239,68,68,.35);
+    }
+
+    /* CARDS / UI */
+    .card {
+      border: 0;
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      background: var(--card);
+      color: var(--ink);
+    }
+    .dropzone {
+      border: 2px dashed color-mix(in oklab, var(--ink) 12%, transparent);
+      border-radius: 14px;
+      padding: 26px;
+      background: var(--card);
+      transition: border-color .2s, background .2s;
+      cursor: pointer;
+      text-align: center;
+    }
+    .dropzone.dragover {
+      border-color: var(--brand);
+      background: color-mix(in oklab, var(--card) 80%, #fff0f0);
+    }
+    .progress { height: 10px; border-radius: 999px; }
+    .audio-wrap {
+      border: 1px solid color-mix(in oklab, var(--ink) 10%, transparent);
+      border-radius: 14px;
+      padding: 16px;
+      background: var(--card);
+    }
+    .small-muted { color: var(--muted); }
+    .slider-label { font-size: 0.9rem; color: var(--muted); }
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      background: #0f172a;
+      color: #e2e8f0;
+      border-radius: 12px;
+      padding: 12px 14px;
+      overflow: auto;
+      max-height: 260px;
+      white-space: pre-wrap;
+      border: 1px solid rgba(255,255,255,.08);
+    }
+    html[data-theme="dark"] .mono { background: #0b1020; border-color: rgba(255,255,255,.06); }
+    .btn-brand {
+      background: var(--brand);
+      color: #fff;
+      border-radius: 999px;
+      padding: 10px 18px;
+      font-weight: 700;
+      border: none;
+      box-shadow: 0 6px 22px rgba(239, 68, 68, .35);
+    }
+    .btn-brand:hover { background: #dc2626; color: #fff; }
+    .btn-ghost {
+      border-radius: 999px;
+      border: 1px solid color-mix(in oklab, var(--ink) 15%, transparent);
+      background: transparent;
+      color: var(--ink);
+    }
+    .btn-ghost:hover { box-shadow: var(--ring); }
+
+    /* FEATURE ICON CIRCLES */
+    .icon-circle {
+      width: 44px; height: 44px; border-radius: 50%;
+      display: grid; place-items: center;
+      background: color-mix(in oklab, var(--brand) 10%, transparent);
+      color: var(--brand);
+    }
+
+    /* FOOTER */
+    footer { color: var(--muted); }
+    .footer-divider { border-top: 1px solid color-mix(in oklab, var(--ink) 12%, transparent); }
+
+    /* SMOOTH SCROLL */
+    html { scroll-behavior: smooth; }
+  </style>
+</head>
+<body>
+  <!-- NAV -->
+  <div class="shell mt-3">
+    <div class="nav-glass d-flex justify-content-between align-items-center">
+      <div class="d-flex align-items-center gap-2 px-2">
+        <span class="brand-dot"></span>
+        <strong>PDF → Audio</strong>
+        <span class="small-muted ms-2">by CYTECH</span>
+      </div>
+      <div class="d-flex align-items-center gap-3">
+        <a href="#features" class="text-decoration-none small-muted">Features</a>
+        <a href="#convert" class="text-decoration-none small-muted">Convert</a>
+        <a href="#how" class="text-decoration-none small-muted">How it works</a>
+
+        <!-- Theme toggle -->
+        <button id="themeBtn" class="btn btn-ghost d-flex align-items-center gap-2 px-3">
+          <i id="themeIcon" class="bi bi-moon-stars"></i>
+          <span class="d-none d-md-inline">Theme</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- HERO -->
+  <div class="shell">
+    <section class="hero mt-4">
+      <div class="row g-4 align-items-center">
+        <div class="col-lg-6">
+          <div class="d-flex align-items-center gap-2 mb-2">
+            <span class="badge badge-soft rounded-pill">PDF → Audio</span>
+            <span class="small-muted">Offline TTS (pyttsx3)</span>
+          </div>
+          <h1 class="display-5 mb-3">Turn PDFs into audio you can <em>actually</em> finish</h1>
+          <p class="lead">Upload a PDF, we’ll extract the text and generate a WAV you can play or download. Tweak voice rate, adjust playback speed, and save the text preview as a PDF.</p>
+          <div class="d-flex gap-3 mt-3">
+            <a href="#convert" class="btn btn-brand"><i class="bi bi-magic"></i> Convert Now</a>
+            <a href="#how" class="btn btn-ghost">Learn more</a>
+          </div>
+        </div>
+        <div class="col-lg-6">
+          <div class="hero-illustration"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- FEATURES -->
+  <div id="features" class="shell">
+    <section class="row g-4 mt-4">
+      <div class="col-md-4">
+        <div class="card p-3 p-md-4 h-100">
+          <div class="d-flex align-items-center gap-3">
+            <div class="icon-circle"><i class="bi bi-filetype-pdf"></i></div>
+            <h5 class="mb-0">Smart Text Extraction</h5>
+          </div>
+          <p class="small-muted mt-3 mb-0">Handles most digital PDFs. (If it’s scanned, use OCR before converting.)</p>
+          <img class="mt-3 w-100 rounded" alt="feature" src="https://images.unsplash.com/photo-1515879218367-8466d910aaa4?q=80&w=1200&auto=format&fit=crop"/>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="card p-3 p-md-4 h-100">
+          <div class="d-flex align-items-center gap-3">
+            <div class="icon-circle"><i class="bi bi-soundwave"></i></div>
+            <h5 class="mb-0">Offline TTS</h5>
+          </div>
+          <p class="small-muted mt-3 mb-0">Powered by pyttsx3 — no API keys, no quotas. Download WAVs instantly.</p>
+          <img class="mt-3 w-100 rounded" alt="feature" src="https://images.unsplash.com/photo-1511735111819-9a3f7709049c?q=80&w=1200&auto=format&fit=crop"/>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="card p-3 p-md-4 h-100">
+          <div class="d-flex align-items-center gap-3">
+            <div class="icon-circle"><i class="bi bi-speedometer2"></i></div>
+            <h5 class="mb-0">Controls that feel right</h5>
+          </div>
+          <p class="small-muted mt-3 mb-0">Set voice rate server-side, then fine-tune playback speed in the player.</p>
+          <img class="mt-3 w-100 rounded" alt="feature" src="https://images.unsplash.com/photo-1470229538611-16ba8c7ffbd7?q=80&w=1200&auto=format&fit=crop"/>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- CONVERTER (Your original tool, enhanced) -->
+  <div id="convert" class="shell">
+    <div class="row g-4 mt-4">
+      <div class="col-lg-6">
+        <div class="card p-3 p-md-4">
+          <h5 class="mb-3">1) Upload & options</h5>
+
+          <label class="dropzone mb-3" id="dropzone">
+            <input id="pdfInput" type="file" accept="application/pdf" hidden />
+            <div>
+              <div class="fw-bold mb-1">Drag & drop your PDF here</div>
+              <div class="small-muted">or click to select a file</div>
+            </div>
+          </label>
+
+          <div class="row g-3">
+            <div class="col-6">
+              <label class="form-label">Voice rate <span class="small-muted">(80–300)</span></label>
+              <input id="rate" type="number" class="form-control" value="180" min="80" max="300" />
+            </div>
+            <div class="col-6">
+              <label class="form-label">Voice volume <span class="small-muted">(0.0–1.0)</span></label>
+              <input id="volume" type="number" class="form-control" value="1.0" min="0" max="1" step="0.1" />
+            </div>
+          </div>
+
+          <div class="mt-3 d-flex align-items-center gap-3">
+            <button id="convertBtn" class="btn btn-brand" disabled><i class="bi bi-soundwave"></i> Convert to Audio</button>
+            <div class="flex-grow-1">
+              <div class="progress d-none" id="progress">
+                <div class="progress-bar bg-danger progress-bar-striped progress-bar-animated" role="progressbar" style="width: 10%"></div>
+              </div>
+              <div id="status" class="small-muted mt-2"></div>
+            </div>
+          </div>
+
+          <div id="errorBox" class="alert alert-danger mt-3 d-none"></div>
+        </div>
+      </div>
+
+      <div class="col-lg-6">
+        <div class="card p-3 p-md-4">
+          <h5 class="mb-3">2) Listen & control speed</h5>
+
+          <div class="audio-wrap mb-3">
+            <audio id="player" controls preload="metadata" style="width: 100%"></audio>
+            <div class="mt-3">
+              <label for="speed" class="form-label slider-label">Playback speed: <span id="speedVal">1.00x</span></label>
+              <input id="speed" type="range" min="0.5" max="2.5" value="1.0" step="0.05" class="form-range">
+            </div>
+            <div class="mt-2 d-flex gap-2">
+              <a id="downloadLink" href="#" class="btn btn-outline-secondary btn-sm d-none" download><i class="bi bi-download"></i> Download audio</a>
+              <button id="saveTextPdf" class="btn btn-outline-primary btn-sm"><i class="bi bi-file-earmark-pdf"></i> Save Preview as PDF</button>
+            </div>
+          </div>
+
+          <div>
+            <div class="small-muted mb-2">Text preview</div>
+            <div id="previewBox" class="mono">(No preview yet)</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- HOW IT WORKS -->
+  <div id="how" class="shell">
+    <section class="row g-4 mt-4">
+      <div class="col-md-6">
+        <div class="card p-3 p-md-4 h-100">
+          <h5 class="mb-3"><i class="bi bi-diagram-3"></i> How it works</h5>
+          <ol class="mb-0 small">
+            <li class="mb-2">Upload your PDF (digital text PDFs work best).</li>
+            <li class="mb-2">We extract the text and generate a WAV using offline TTS.</li>
+            <li class="mb-2">Play it back, adjust speed, download audio — or <strong>save the preview text as a PDF</strong>.</li>
+          </ol>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="card p-3 p-md-4 h-100">
+          <h5 class="mb-3"><i class="bi bi-lightbulb"></i> Tips</h5>
+          <ul class="mb-0 small">
+            <li class="mb-2">If your PDF is scanned (images), run OCR first (e.g., Tesseract) before converting.</li>
+            <li class="mb-2">Keep the app open until the audio is ready; larger PDFs take longer to synthesize.</li>
+            <li class="mb-2">Use voice <em>rate</em> for generation speed, and the player <em>speed</em> for on-the-fly tweaks.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- CTA -->
+  <div class="shell">
+    <section class="card p-4 p-md-5 my-4 text-center">
+      <h3 class="fw-bold mb-2">Ready to listen smarter?</h3>
+      <p class="small-muted mb-3">Upload your PDF and turn reading time into listening time.</p>
+      <a href="#convert" class="btn btn-brand"><i class="bi bi-headphones"></i> Start Converting</a>
+    </section>
+  </div>
+
+  <!-- FOOTER -->
+  <div class="shell">
+    <footer class="footer-divider pt-4 pb-5 text-center small mt-4">
+      <div class="mb-2">Developed by <strong>CYTECH</strong></div>
+      <div class="small-muted">© <span id="year"></span> All rights reserved.</div>
+    </footer>
+  </div>
+
+  <!-- Scripts -->
+  <script>
+    // ===== Theme toggle with persistence =====
+    const themeBtn  = document.getElementById("themeBtn");
+    const themeIcon = document.getElementById("themeIcon");
+    const rootHtml  = document.documentElement;
+
+    function setTheme(mode){
+      rootHtml.setAttribute("data-theme", mode);
+      localStorage.setItem("theme", mode);
+      themeIcon.className = mode === "dark" ? "bi bi-sun" : "bi bi-moon-stars";
+    }
+    // init
+    setTheme(localStorage.getItem("theme") || "light");
+    themeBtn.addEventListener("click", () => {
+      const next = rootHtml.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      setTheme(next);
+    });
+
+    // Footer year
+    document.getElementById("year").textContent = new Date().getFullYear();
+
+    // ===== EXISTING APP LOGIC (enhanced) =====
+    const pdfInput   = document.getElementById("pdfInput");
+    const dropzone   = document.getElementById("dropzone");
+    const convertBtn = document.getElementById("convertBtn");
+    const progress   = document.getElementById("progress");
+    const progressBar= progress ? progress.querySelector(".progress-bar") : null;
+    const statusEl   = document.getElementById("status");
+    const errorBox   = document.getElementById("errorBox");
+    const rateEl     = document.getElementById("rate");
+    const volumeEl   = document.getElementById("volume");
+
+    const player     = document.getElementById("player");
+    const speed      = document.getElementById("speed");
+    const speedVal   = document.getElementById("speedVal");
+    const downloadLink = document.getElementById("downloadLink");
+    const previewBox = document.getElementById("previewBox");
+
+    function setStatus(msg) { if (statusEl) statusEl.textContent = msg || ""; }
+    function showError(msg) { errorBox.textContent = msg; errorBox.classList.remove("d-none"); }
+    function hideError()    { errorBox.classList.add("d-none"); }
+
+    // Enable button once a file is chosen
+    pdfInput.addEventListener("change", () => {
+      convertBtn.disabled = !pdfInput.files?.length;
+      hideError(); setStatus("");
+    });
+
+    // Drag & Drop handling
+    ["dragenter","dragover"].forEach(evt => {
+      dropzone.addEventListener(evt, e => { e.preventDefault(); e.stopPropagation(); dropzone.classList.add("dragover"); });
+    });
+    ["dragleave","drop"].forEach(evt => {
+      dropzone.addEventListener(evt, e => { e.preventDefault(); e.stopPropagation(); dropzone.classList.remove("dragover"); });
+    });
+    dropzone.addEventListener("click", () => pdfInput.click());
+    dropzone.addEventListener("drop", e => {
+      const file = e.dataTransfer.files?.[0];
+      if (file) {
+        pdfInput.files = e.dataTransfer.files;
+        convertBtn.disabled = false;
+        hideError(); setStatus("");
+      }
+    });
+
+    // Playback speed
+    function applySpeed() {
+      const v = Number(speed.value);
+      player.playbackRate = v;
+      speedVal.textContent = v.toFixed(2) + "x";
+    }
+    speed.addEventListener("input", applySpeed);
+    applySpeed();
+
+    // Submit to backend
+    convertBtn.addEventListener("click", async () => {
+      hideError();
+      if (!pdfInput.files?.length) { showError("Please choose a PDF file first."); return; }
+
+      if (progress) {
+        progress.classList.remove("d-none");
+        if (progressBar) progressBar.style.width = "15%";
+      }
+      setStatus("Uploading & processing…");
+
+      try {
+        const fd = new FormData();
+        fd.append("pdf", pdfInput.files[0]);
+        fd.append("rate", rateEl.value || "180");
+        fd.append("volume", volumeEl.value || "1.0");
+
+        const res = await fetch("/upload", { method: "POST", body: fd });
+        const data = await res.json();
+
+        if (!res.ok || !data.ok) throw new Error(data.error || "Failed to convert.");
+
+        if (progressBar) progressBar.style.width = "85%";
+        player.src = data.audio_url + "?v=" + Date.now();  // bust cache
+        player.load();
+
+        downloadLink.href = data.audio_url;
+        downloadLink.classList.remove("d-none");
+
+        previewBox.textContent = data.preview || "(No preview)";
+        if (progressBar) progressBar.style.width = "100%";
+        setStatus("Done! Press play.");
+      } catch (err) {
+        console.error(err);
+        showError(err.message || "Something went wrong.");
+        setStatus("");
+      } finally {
+        setTimeout(() => {
+          if (progress) { progress.classList.add("d-none"); if (progressBar) progressBar.style.width = "10%"; }
+        }, 600);
+      }
+    });
+
+    // ===== Save Preview as PDF (client-side) =====
+    document.getElementById("saveTextPdf").addEventListener("click", () => {
+      const text = (previewBox.textContent || "").trim();
+      if (!text || text === "(No preview yet)" || text === "(No preview)") {
+        showError("There’s no preview text to save yet. Convert a PDF first.");
+        return;
+      }
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ unit: "pt", format: "a4" });
+      const margin = 48;
+      const pageWidth = doc.internal.pageSize.getWidth();
+      const usableWidth = pageWidth - margin * 2;
+      const lines = doc.splitTextToSize(text, usableWidth);
+
+      let lineHeight = 16;
+      let y = margin;
+
+      doc.setFont("Times", "Normal");
+      doc.setFontSize(12);
+
+      lines.forEach((ln) => {
+        if (y + lineHeight > doc.internal.pageSize.getHeight() - margin) {
+          doc.addPage();
+          y = margin;
+        }
+        doc.text(ln, margin, y);
+        y += lineHeight;
+      });
+
+      const fileName = "pdf_preview_text.pdf";
+      doc.save(fileName);
+    });
+  </script>
+</body>
+</html>
